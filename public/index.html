@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Word Impostor Game</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+    #game { display: none; }
+    #players li { margin: 5px 0; }
+    #word { font-weight: bold; color: #007bff; }
+    input, button { padding: 5px 10px; margin: 5px; }
+    button { cursor: pointer; }
+  </style>
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <h1>Word Impostor Game</h1>
+
+  <div id="join">
+    <input id="name" placeholder="Twoje imię">
+    <button onclick="joinGame()">Dołącz do gry</button>
+  </div>
+
+  <div id="game">
+    <h2>Twoje słowo: <span id="word"></span></h2>
+    <h3>Gracze:</h3>
+    <ul id="players"></ul>
+
+    <div>
+      <input id="guess" placeholder="Zgadnij (ID gracza lub słowo)">
+      <button onclick="makeGuess()">Zgadnij</button>
+    </div>
+
+    <p id="message"></p>
+  </div>
+
+  <script>
+    const socket = io();
+    let myId, myRole;
+
+    function joinGame() {
+      const name = document.getElementById("name").value;
+      if (!name) return alert("Wpisz imię!");
+      socket.emit("joinGame", name);
+      document.getElementById("join").style.display = "none";
+      document.getElementById("game").style.display = "block";
+    }
+
+    socket.on("gameData", (player) => {
+      myId = player.id;
+      myRole = player.role;
+      document.getElementById("word").innerText = player.word + (player.role === "impostor" ? " (IMPOSTOR!)" : "");
+    });
+
+    socket.on("playerList", (players) => {
+      const list = document.getElementById("players");
+      list.innerHTML = "";
+      players.forEach(p => {
+        const li = document.createElement("li");
+        li.innerText = p.name + (p.id === myId ? " (Ty)" : "");
+        list.appendChild(li);
+      });
+    });
+
+    function makeGuess() {
+      const guess = document.getElementById("guess").value.trim();
+      if (!guess) return;
+
+      if (myRole === "impostor") {
+        socket.emit("impostorGuessWord", guess);
+      } else {
+        socket.emit("guessImpostor", guess);
+      }
+      document.getElementById("guess").value = "";
+    }
+
+    socket.on("wrongGuess", () => alert("Błędny wybór impostora!"));
+    socket.on("wrongWord", () => alert("Błędne słowo!"));
+
+    socket.on("gameOver", (data) => {
+      alert(`Koniec gry!
+Zwycięzca: ${data.winner}
+Impostor: ${data.impostor}
+Słowo: ${data.word}`);
+      location.reload();
+    });
+  </script>
+</body>
+</html>
